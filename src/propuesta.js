@@ -25,21 +25,27 @@ function hoyDe_(ritual) {
   return Utilities.formatDate(new Date(), ritual.zonaHoraria, 'yyyy-MM-dd');
 }
 
+function horaDe_(ritual) {
+  return Utilities.formatDate(new Date(), ritual.zonaHoraria, 'HH:mm');
+}
+
 // Hito del lunes a las 13:00. Va al organizador, o al suplente si está ausente.
 function lanzarPropuesta_(ritual, { sesion, lunes }) {
   const claveRitual = claveDeRitual_(ritual);
   const hoy = hoyDe_(ritual);
-  const temas = leerTemas_(ritual);
+  const nombres = nombresDelEspacio_(ritual);
+  const temas = conNombres(leerTemas_(ritual), nombres);
   const { seleccion } = proponerSeleccion(temas, hoy, ritual.duracionSesionMin);
   const destinatario = destinatarioGestion(ritual, organizadorAusente_(ritual, { sinCache: true }));
   const propuesta = {
     claveRitual, lunes, sesion, ids: seleccion.map((t) => t.id), estado: 'pendiente',
     enSustitucion: destinatario !== ritual.organizador,
+    organizadorNombre: nombres[ritual.organizador] || ritual.organizador,
   };
   const enviado = enviarPrivadoPorEmail_(
     ritual,
     destinatario,
-    mensajePropuesta(ritual, propuesta, seleccion, sustitutosPara(temas, seleccion, hoy), hoy)
+    mensajePropuesta(ritual, propuesta, seleccion, sustitutosPara(temas, seleccion, hoy), hoy, horaDe_(ritual))
   );
   if (!enviado) throw new Error(`No se ha podido enviar la propuesta a ${destinatario}.`);
   propuesta.mensaje = enviado.name;
@@ -52,15 +58,16 @@ function revisarConfirmacionPropuesta_(ritual, { sesion, lunes }) {
   const propuesta = leerPropuesta_(claveDeRitual_(ritual), lunes);
   if (propuesta && propuesta.estado === 'confirmada') return;
   const destinatario = destinatarioGestion(ritual, organizadorAusente_(ritual, { sinCache: true }));
-  enviarPrivadoPorEmail_(ritual, destinatario, mensajeSinConfirmar(ritual, sesion));
+  const porAusencia = textoPorAusencia(ritual, destinatario, nombresDelEspacio_(ritual));
+  enviarPrivadoPorEmail_(ritual, destinatario, mensajeSinConfirmar(ritual, sesion, porAusencia));
 }
 
 // Vuelve a pintar la tarjeta de la propuesta con su estado actual.
 function repintarPropuesta_(ritual, propuesta) {
   const hoy = hoyDe_(ritual);
-  const temas = leerTemas_(ritual);
+  const temas = conNombres(leerTemas_(ritual), nombresDelEspacio_(ritual));
   const seleccion = propuesta.ids.map((id) => temas.find((t) => t.id === id)).filter(Boolean);
-  return mensajePropuesta(ritual, propuesta, seleccion, sustitutosPara(temas, seleccion, hoy), hoy);
+  return mensajePropuesta(ritual, propuesta, seleccion, sustitutosPara(temas, seleccion, hoy), hoy, horaDe_(ritual));
 }
 
 // Propuesta, ritual y temas de un botón de la tarjeta, o el error que hay que mostrar.
