@@ -498,10 +498,7 @@ function dialogoLanzarHito(hitos, horarios) {
     })),
   }));
   return {
-    header: {
-      title: 'Lanza un paso a mano',
-      subtitle: 'Se ejecuta ahora, como si hubiera llegado su hora, sobre la sesión de esta semana.',
-    },
+    header: { title: 'Lanza un paso a mano' },
     sections,
   };
 }
