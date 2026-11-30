@@ -154,7 +154,9 @@ function construirMisTemas_(ritual, actor, vista) {
   // Los nombres solo hacen falta si se muestran otras personas: temas ajenos (quien
   // gestiona) o quién te asignó un tema.
   if (gestiona || temas.some((t) => t.responsable === actor.email && t.asignado)) {
-    temas = conNombres(temas, nombresDelEspacio_(ritual));
+    // Quien no gestiona no puede leer los miembros con su cuenta: lo pide al servicio.
+    const nombres = gestiona ? nombresDelEspacio_(ritual) : llamarServicio_('nombres', ritual, {}).nombres || {};
+    temas = conNombres(temas, nombres);
   }
   const propios = temas.filter((tema) => tema.responsable === actor.email);
   const otros = gestiona

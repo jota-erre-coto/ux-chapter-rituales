@@ -25,6 +25,10 @@ function hoyDe_(ritual) {
   return Utilities.formatDate(new Date(), ritual.zonaHoraria, 'yyyy-MM-dd');
 }
 
+function horaDe_(ritual) {
+  return Utilities.formatDate(new Date(), ritual.zonaHoraria, 'HH:mm');
+}
+
 // Hito del lunes a las 13:00. Va al organizador, o al suplente si está ausente.
 function lanzarPropuesta_(ritual, { sesion, lunes }) {
   const claveRitual = claveDeRitual_(ritual);
@@ -41,7 +45,7 @@ function lanzarPropuesta_(ritual, { sesion, lunes }) {
   const enviado = enviarPrivadoPorEmail_(
     ritual,
     destinatario,
-    mensajePropuesta(ritual, propuesta, seleccion, sustitutosPara(temas, seleccion, hoy), hoy)
+    mensajePropuesta(ritual, propuesta, seleccion, sustitutosPara(temas, seleccion, hoy), hoy, horaDe_(ritual))
   );
   if (!enviado) throw new Error(`No se ha podido enviar la propuesta a ${destinatario}.`);
   propuesta.mensaje = enviado.name;
@@ -63,7 +67,7 @@ function repintarPropuesta_(ritual, propuesta) {
   const hoy = hoyDe_(ritual);
   const temas = conNombres(leerTemas_(ritual), nombresDelEspacio_(ritual));
   const seleccion = propuesta.ids.map((id) => temas.find((t) => t.id === id)).filter(Boolean);
-  return mensajePropuesta(ritual, propuesta, seleccion, sustitutosPara(temas, seleccion, hoy), hoy);
+  return mensajePropuesta(ritual, propuesta, seleccion, sustitutosPara(temas, seleccion, hoy), hoy, horaDe_(ritual));
 }
 
 // Propuesta, ritual y temas de un botón de la tarjeta, o el error que hay que mostrar.

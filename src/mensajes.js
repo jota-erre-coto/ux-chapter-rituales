@@ -155,7 +155,8 @@ function dialogoMisTemas(propios, otros, hoy, permisos, vista, verOtros) {
   }
   const vistaActual = enOtros ? VISTAS_MIS_TEMAS.otros : VISTAS_MIS_TEMAS.mios;
   temas.forEach((tema) => sections.push(seccionTema_(tema, hoy, permisos(tema), enOtros, vistaActual)));
-  return { header: { title: 'Mis temas' }, sections };
+  // El título dice qué vista se ve: el selector solo lo marca con relleno y color.
+  return { header: { title: enOtros ? 'Resto del Chapter' : 'Mis temas' }, sections };
 }
 
 function selectorVista_(vista, nPropios, nOtros) {
@@ -317,7 +318,7 @@ function seccionTema_(tema, hoy, permisos, ajeno, vista) {
     preparacionEnTercera_(tema.preparacion),
   ].join(' · ');
   const cabecera = {
-    startIcon: { materialIcon: { name: estilo.icono } },
+    startIcon: { materialIcon: { name: estilo.icono }, altText: estado },
     topLabel: tema.fechaAlta ? `${tema.id} · creado el ${fechaCorta(tema.fechaAlta)}` : tema.id,
     text: `<b>${tema.titulo}</b><br><font color="${COLORES_[estilo.color]}"><b>${estado}</b></font>`,
     wrapText: true,
@@ -483,6 +484,10 @@ function dialogoLanzarHito(hitos) {
   };
 }
 
+function antesDelPlazo_(hoy, hora, fechaPlazo, horaPlazo) {
+  return hoy < fechaPlazo || (hoy === fechaPlazo && (!hora || hora < horaPlazo));
+}
+
 // Fecha 'AAAA-MM-DD' de un hito ({ dia: 1 = lunes }) en la semana que empieza en lunes.
 function fechaDeHito_(lunes, cuando) {
   const d = new Date(`${lunes}T00:00:00Z`);
@@ -498,7 +503,8 @@ function diaDeHito_(cuando) {
 // Tarjeta privada de la propuesta de selección.
 // propuesta: { claveRitual, lunes, sesion, estado: 'pendiente' | 'confirmada', confirmadaPor }
 // seleccion, sustitutos: temas completos; hoy: 'AAAA-MM-DD'.
-function mensajePropuesta(ritual, propuesta, seleccion, sustitutos, hoy) {
+// hora: 'HH:mm' de ahora; sin ella, el plazo se compara solo por fecha.
+function mensajePropuesta(ritual, propuesta, seleccion, sustitutos, hoy, hora) {
   const minutos = seleccion.reduce((suma, t) => suma + t.duracion, 0);
   const confirmada = propuesta.estado === 'confirmada';
   const plazo = ritual.hitos.confirmacion;
@@ -551,7 +557,7 @@ function mensajePropuesta(ritual, propuesta, seleccion, sustitutos, hoy) {
   const cuandoPlazo = `el ${diaDeHito_(plazo)} a las ${plazo.hora}`;
   if (confirmada) {
     pie.push(`${cuandoPlazo[0].toUpperCase()}${cuandoPlazo.slice(1)} pediremos a cada responsable que confirme su tema.`);
-  } else if (seleccion.length && hoy <= fechaDeHito_(propuesta.lunes, plazo)) {
+  } else if (seleccion.length && antesDelPlazo_(hoy, hora, fechaDeHito_(propuesta.lunes, plazo), plazo.hora)) {
     // Si el plazo ya ha pasado (una propuesta lanzada a mano), no se menciona.
     pie.push(
       `Confírmala antes del ${diaDeHito_(plazo)} a las ${plazo.hora}. Entonces pediremos a cada responsable que confirme su tema. ` +
@@ -816,12 +822,16 @@ function mensajeSinTemas(ritual, propuesta, porAusencia) {
   };
 }
 
-function mensajeSinTemasDecidido(decision) {
+// organizador: nombre de quien organiza si decide el suplente, que no puede tocar su
+// calendario; vacío si decide el propio organizador.
+function mensajeSinTemasDecidido(decision, organizador) {
+  const calendario = organizador
+    ? `El evento del calendario no se toca: si hay que quitarlo, pídeselo a ${organizador}.`
+    : 'El evento del calendario no se toca: quítalo tú si hace falta.';
   return {
     text:
       decision === 'cancelar'
-        ? 'Sesión cancelada. Se avisará en el espacio a la hora del anuncio. ' +
-          'El evento del calendario no se toca: quítalo tú si hace falta.'
+        ? `Sesión cancelada. Se avisará en el espacio a la hora del anuncio. ${calendario}`
         : 'Sesión abierta: se anunciará en el espacio a la hora del anuncio, sin temas preparados.',
     cardsV2: [],
   };
