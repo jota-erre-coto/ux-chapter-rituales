@@ -458,30 +458,60 @@ function mensajeSinSesion(ritual, lunes) {
   };
 }
 
-// Diálogo de /hito: un botón por hito que se puede lanzar a mano.
-function dialogoLanzarHito(hitos) {
-  return {
-    header: { title: 'Lanzar un hito a mano' },
-    sections: [
-      {
-        widgets: [
-          {
-            textParagraph: {
-              text: 'Solo en el ritual de pruebas. Se lanza como si fuera su hora, para la semana actual.',
-            },
-          },
-          {
-            buttonList: {
-              buttons: hitos.map((hito) => ({
-                text: hito,
-                onClick: { action: { function: 'lanzarHitoManual', parameters: [{ key: 'hito', value: hito }] } },
-              })),
-            },
-          },
-        ],
+// Pasos que se pueden lanzar con /hito. nombre y que: lo que lee quien lanza el paso.
+// comoHito: de qué hito toma la hora («Semana sin sesión» va en lugar de la convocatoria).
+const PASOS_MANUALES_ = [
+  { hito: 'convocatoria', nombre: 'Convocatoria', que: 'Publica en el espacio la llamada a proponer temas.' },
+  { hito: 'sinSesion', nombre: 'Semana sin sesión', que: 'Publica en el espacio que esta semana no hay sesión. Sustituye a la convocatoria.', comoHito: 'convocatoria' },
+  { hito: 'propuesta', nombre: 'Propuesta de temas', que: 'Te envía la propuesta de temas para que la confirmes.' },
+  { hito: 'confirmacion', nombre: 'Confirmación de responsables', que: 'Pide a cada responsable que confirme su tema.' },
+  { hito: 'plazoSustitucion', nombre: 'Plazo de sustitución', que: 'Ofrece un sustituto para cada tema que no se va a presentar.' },
+  { hito: 'anuncio', nombre: 'Anuncio de la sesión', que: 'Anuncia la sesión en el espacio, con un hilo por tema.' },
+];
+
+function nombreDePaso(hito) {
+  const paso = PASOS_MANUALES_.find((p) => p.hito === hito);
+  return paso ? paso.nombre : hito;
+}
+
+// Diálogo de /hito: una sección por día y una fila de dos líneas por paso (hora y nombre,
+// y debajo qué hace), para que quepa sin scroll. hitos: los que se pueden lanzar;
+// horarios: ritual.hitos ({ hito: { dia, hora } }).
+function dialogoLanzarHito(hitos, horarios) {
+  // Un hito con manejador pero sin entrada en PASOS_MANUALES_ sale igual, con su clave,
+  // para que no desaparezca de /hito sin que nadie lo note.
+  const conocidos = PASOS_MANUALES_.filter((p) => hitos.includes(p.hito));
+  const nuevos = hitos.filter((h) => !PASOS_MANUALES_.some((p) => p.hito === h)).map((h) => ({ hito: h, nombre: h, que: '' }));
+  const pasos = conocidos.concat(nuevos)
+    .map((p) => Object.assign({ cuando: (horarios || {})[p.comoHito || p.hito] || {} }, p));
+  const dias = [...new Set(pasos.map((p) => p.cuando.dia))];
+  const sections = dias.map((dia) => ({
+    header: dia === undefined ? 'Otros' : mayuscula_(DIAS_SEMANA[dia % 7]),
+    widgets: pasos.filter((p) => p.cuando.dia === dia).map((p) => ({
+      decoratedText: {
+        text: p.cuando.hora ? `${gris_(p.cuando.hora)}  <b>${p.nombre}</b>` : `<b>${p.nombre}</b>`,
+        bottomLabel: p.que || undefined,
+        wrapText: true,
+        button: {
+          text: 'Lanzar',
+          type: 'OUTLINED',
+          onClick: { action: { function: 'lanzarHitoManual', parameters: [{ key: 'hito', value: p.hito }] } },
+        },
       },
-    ],
-  };
+    })),
+  }));
+  return { sections };
+}
+
+function antesDelPlazo_(hoy, hora, fechaPlazo, horaPlazo) {
+  return hoy < fechaPlazo || (hoy === fechaPlazo && (!hora || hora < horaPlazo));
+}
+
+// Fecha 'AAAA-MM-DD' de un hito ({ dia: 1 = lunes }) en la semana que empieza en lunes.
+function fechaDeHito_(lunes, cuando) {
+  const d = new Date(`${lunes}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + cuando.dia - 1);
+  return d.toISOString().slice(0, 10);
 }
 
 function antesDelPlazo_(hoy, hora, fechaPlazo, horaPlazo) {
@@ -909,4 +939,8 @@ function mensajeTemasAplazados(ritual, sesion, temas) {
       `La ${ritual.nombre} del ${fechaLarga(sesion)} ya no está en el calendario. ` +
       `Los temas seleccionados (${lista}) vuelven al backlog con preferencia para la próxima sesión.`,
   };
+}
+
+function mayuscula_(texto) {
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
 }

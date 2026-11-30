@@ -24,7 +24,7 @@ function onAppCommand(event) {
     if (!ritual || !ritual.disparoManual || ![ritual.organizador, ritual.suplente].includes(actor.email)) {
       return abrirDialogo_(dialogoAviso('Lanzar hitos a mano solo está disponible para el organizador y el suplente, en el ritual de pruebas.'));
     }
-    return abrirDialogo_(dialogoLanzarHito(hitosManuales_()));
+    return abrirDialogo_(dialogoLanzarHito(hitosManuales_(), ritual.hitos));
   }
   if (id === COMANDOS.misTemas) {
     const ritual = ritualDelEspacio_(event.chat.appCommandPayload.space);
@@ -55,7 +55,7 @@ function lanzarHitoManual(event) {
   const hito = (event.commonEventObject.parameters || {}).hito;
   const resultado = llamarServicio_('hito', ritual, { hito });
   if (!resultado.ok) return cerrarConMensaje_(Object.values(resultado.errores).join(' '), event);
-  return cerrarConMensaje_(`Hito ${resultado.hito} lanzado.`, event);
+  return cerrarConMensaje_(`Paso lanzado: ${nombreDePaso(resultado.hito)}.`, event);
 }
 
 // Botón «Proponer tema» del diálogo de alta.

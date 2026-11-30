@@ -297,6 +297,17 @@ test('la convocatoria destaca la sesión y la hora de cierre, con «Proponer tem
   assert.equal(acta.type, 'OUTLINED');
 });
 
+test('/hito agrupa los pasos por día, sin repetirlo, con la hora delante del nombre', () => {
+  const horarios = { convocatoria: { dia: 1, hora: '11:00' }, anuncio: { dia: 2, hora: '12:00' } };
+  const dialogo = conPrioridad('dialogoLanzarHito')(['convocatoria', 'sinSesion', 'anuncio'], horarios);
+  assert.equal(JSON.stringify(dialogo.sections.map((s) => s.header)), JSON.stringify(['Lunes', 'Martes']));
+  const [convocatoria, sinSesion] = dialogo.sections[0].widgets.map((w) => w.decoratedText);
+  assert.match(convocatoria.text, /11:00.*<b>Convocatoria<\/b>/);
+  assert.equal(convocatoria.topLabel, undefined);
+  assert.match(sinSesion.text, /11:00.*Semana sin sesión/);
+  assert.equal(convocatoria.button.onClick.action.parameters[0].value, 'convocatoria');
+});
+
 test('el martes a partir de las 11:00 la propuesta ya no pide confirmar antes de esa hora', () => {
   const mensajePropuesta = conPrioridad('mensajePropuesta');
   const propuesta = { claveRitual: 'pruebas', lunes: '2026-11-23', sesion: '2026-11-25', estado: 'pendiente' };
@@ -320,4 +331,12 @@ test('al suplente le explica por qué le llegan los mensajes de gestión', () =>
   const sinTemas = conRonda('mensajeSinConfirmar')(Object.assign({ nombre: 'Design Review' }, ritualPropuesta), '2026-11-25',
     textoPorAusencia(ritual, 'fer@civitatis.com', nombres));
   assert.match(sinTemas.text, /^Te llega a ti porque Jota Coto/);
+});
+
+test('/hito enseña con su clave un paso que todavía no tiene nombre', () => {
+  const horarios = { convocatoria: { dia: 1, hora: '11:00' }, avisoSinNotas: { dia: 3, hora: '18:00' } };
+  const dialogo = conPrioridad('dialogoLanzarHito')(['convocatoria', 'avisoSinNotas'], horarios);
+  const ultima = dialogo.sections[dialogo.sections.length - 1];
+  assert.equal(ultima.header, 'Miércoles');
+  assert.match(ultima.widgets[0].decoratedText.text, /avisoSinNotas/);
 });
