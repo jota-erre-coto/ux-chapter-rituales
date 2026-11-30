@@ -287,3 +287,28 @@ test('al volver de descartar se conserva la vista', () => {
   assert.equal(descartar.type, 'FILLED');
   assert.equal(volver.onClick.action.parameters[0].value, 'otros');
 });
+
+test('el martes a partir de las 11:00 la propuesta ya no pide confirmar antes de esa hora', () => {
+  const mensajePropuesta = conPrioridad('mensajePropuesta');
+  const propuesta = { claveRitual: 'pruebas', lunes: '2026-11-23', sesion: '2026-11-25', estado: 'pendiente' };
+  const pinta = (hora) => JSON.stringify(mensajePropuesta(ritualPropuesta, propuesta, [temaPropuesto({})], [], '2026-11-24', hora).cardsV2);
+  assert.match(pinta('10:59'), /Confírmala antes del martes a las 11:00/);
+  assert.doesNotMatch(pinta('11:30'), /Confírmala/);
+});
+
+test('si cancela el suplente, le dice que pida al organizador que quite el evento', () => {
+  const decidido = conPrioridad('mensajeSinTemasDecidido');
+  assert.match(decidido('cancelar', 'Jota Coto').text, /si hay que quitarlo, pídeselo a Jota Coto\./);
+  assert.match(decidido('cancelar', '').text, /quítalo tú si hace falta/);
+});
+
+test('al suplente le explica por qué le llegan los mensajes de gestión', () => {
+  const textoPorAusencia = conPrioridad('textoPorAusencia');
+  const ritual = { organizador: 'jcoto@civitatis.com', suplente: 'fer@civitatis.com' };
+  const nombres = { 'jcoto@civitatis.com': 'Jota Coto' };
+  assert.equal(textoPorAusencia(ritual, 'fer@civitatis.com', nombres), 'Te llega a ti porque Jota Coto está fuera de la oficina.\n');
+  assert.equal(textoPorAusencia(ritual, 'jcoto@civitatis.com', nombres), '');
+  const sinTemas = conRonda('mensajeSinConfirmar')(Object.assign({ nombre: 'Design Review' }, ritualPropuesta), '2026-11-25',
+    textoPorAusencia(ritual, 'fer@civitatis.com', nombres));
+  assert.match(sinTemas.text, /^Te llega a ti porque Jota Coto/);
+});

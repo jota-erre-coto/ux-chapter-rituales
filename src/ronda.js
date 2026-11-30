@@ -277,5 +277,8 @@ function decidirSinTemas(event) {
   const decision = c.parametros.decision;
   if (!['cancelar', 'abierta'].includes(decision)) return mensaje_('Decisión no válida.');
   modificarPropuesta_(c.claveRitual, c.lunes, (p) => Object.assign(p, { sinTemas: decision }));
-  return actualizarEsteMensaje_(mensajeSinTemasDecidido(decision));
+  const organizador = c.actor.email === c.ritual.organizador
+    ? ''
+    : nombresDelEspacio_(c.ritual)[c.ritual.organizador] || c.ritual.organizador;
+  return actualizarEsteMensaje_(mensajeSinTemasDecidido(decision, organizador));
 }
