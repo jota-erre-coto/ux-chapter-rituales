@@ -155,7 +155,8 @@ function dialogoMisTemas(propios, otros, hoy, permisos, vista, verOtros) {
   }
   const vistaActual = enOtros ? VISTAS_MIS_TEMAS.otros : VISTAS_MIS_TEMAS.mios;
   temas.forEach((tema) => sections.push(seccionTema_(tema, hoy, permisos(tema), enOtros, vistaActual)));
-  return { header: { title: 'Mis temas' }, sections };
+  // El título dice qué vista se ve: el selector solo lo marca con relleno y color.
+  return { header: { title: enOtros ? 'Resto del Chapter' : 'Mis temas' }, sections };
 }
 
 function selectorVista_(vista, nPropios, nOtros) {
@@ -317,7 +318,7 @@ function seccionTema_(tema, hoy, permisos, ajeno, vista) {
     preparacionEnTercera_(tema.preparacion),
   ].join(' · ');
   const cabecera = {
-    startIcon: { materialIcon: { name: estilo.icono } },
+    startIcon: { materialIcon: { name: estilo.icono }, altText: estado },
     topLabel: tema.fechaAlta ? `${tema.id} · creado el ${fechaCorta(tema.fechaAlta)}` : tema.id,
     text: `<b>${tema.titulo}</b><br><font color="${COLORES_[estilo.color]}"><b>${estado}</b></font>`,
     wrapText: true,
