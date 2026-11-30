@@ -287,3 +287,12 @@ test('al volver de descartar se conserva la vista', () => {
   assert.equal(descartar.type, 'FILLED');
   assert.equal(volver.onClick.action.parameters[0].value, 'otros');
 });
+
+test('la convocatoria destaca la sesión y la hora de cierre, con «Proponer tema» como botón principal', () => {
+  const mensaje = conPrioridad('mensajeConvocatoria')(ritualPruebas, '2026-11-25');
+  assert.match(mensaje.text, /^\*Convocatoria de temas: Design Review, miércoles 25 de noviembre\*\n\n/);
+  assert.match(mensaje.text, /Proponlo antes de las \*13:00 de hoy\*/);
+  const [proponer, acta] = mensaje.cardsV2[0].card.sections[0].widgets[0].buttonList.buttons;
+  assert.equal(proponer.type, 'FILLED');
+  assert.equal(acta.type, 'OUTLINED');
+});
