@@ -171,6 +171,11 @@ const OPERACIONES_SERVICIO_ = {
     }
   },
 
+  // Nombres de los miembros del espacio, para quien no puede leerlos con su cuenta.
+  nombres(ritual) {
+    return { ok: true, nombres: nombresDelEspacio_(ritual) };
+  },
+
   descartar(ritual, actor, { id }) {
     const tema = buscarTema_(ritual, id);
     if (!tema) return fallo_('id', `No se encuentra el tema ${id} en el registro.`);
