@@ -457,30 +457,50 @@ function mensajeSinSesion(ritual, lunes) {
   };
 }
 
-// Diálogo de /hito: un botón por hito que se puede lanzar a mano.
-function dialogoLanzarHito(hitos) {
-  return {
-    header: { title: 'Lanzar un hito a mano' },
-    sections: [
-      {
-        widgets: [
-          {
-            textParagraph: {
-              text: 'Solo en el ritual de pruebas. Se lanza como si fuera su hora, para la semana actual.',
+// Pasos que se pueden lanzar con /hito, agrupados en el orden de la semana.
+// grupo: título de la sección; nombre y que: lo que lee quien lanza el paso.
+const PASOS_MANUALES_ = [
+  { hito: 'convocatoria', grupo: 'Lunes', nombre: 'Convocatoria', que: 'Publica en el espacio la llamada a proponer temas.' },
+  { hito: 'propuesta', grupo: 'Lunes', nombre: 'Propuesta de temas', que: 'Te envía la propuesta de temas para que la confirmes.' },
+  { hito: 'confirmacion', grupo: 'Martes', nombre: 'Confirmación de responsables', que: 'Pide a cada responsable que confirme su tema.' },
+  { hito: 'plazoSustitucion', grupo: 'Martes', nombre: 'Plazo de sustitución', que: 'Ofrece un sustituto para cada tema que no se va a presentar.' },
+  { hito: 'anuncio', grupo: 'Martes', nombre: 'Anuncio de la sesión', que: 'Anuncia la sesión en el espacio, con un hilo por tema.' },
+  { hito: 'sinSesion', grupo: 'Si no hay sesión', nombre: 'Semana sin sesión', que: 'Publica en el espacio que esta semana no hay sesión. Sustituye a la convocatoria.', comoHito: 'convocatoria' },
+];
+
+function nombreDePaso(hito) {
+  const paso = PASOS_MANUALES_.find((p) => p.hito === hito);
+  return paso ? paso.nombre : hito;
+}
+
+// Diálogo de /hito: los pasos agrupados por día, cada uno con su hora, qué hace y su botón.
+// hitos: los que se pueden lanzar; horarios: ritual.hitos ({ hito: { dia, hora } }).
+function dialogoLanzarHito(hitos, horarios) {
+  const pasos = PASOS_MANUALES_.filter((p) => hitos.includes(p.hito));
+  const grupos = [...new Set(pasos.map((p) => p.grupo))];
+  const sections = [parrafo_(gris_('Se ejecuta ahora, como si hubiera llegado su hora, sobre la sesión de esta semana.'))];
+  grupos.forEach((grupo) => {
+    sections.push({
+      header: grupo,
+      widgets: pasos.filter((p) => p.grupo === grupo).map((p) => {
+        const cuando = (horarios || {})[p.comoHito || p.hito];
+        return {
+          decoratedText: {
+            topLabel: cuando ? `${mayuscula_(DIAS_SEMANA[cuando.dia % 7])}, ${cuando.hora}` : "",
+            text: `<b>${p.nombre}</b>`,
+            bottomLabel: p.que,
+            wrapText: true,
+            button: {
+              text: 'Lanzar',
+              type: 'OUTLINED',
+              onClick: { action: { function: 'lanzarHitoManual', parameters: [{ key: 'hito', value: p.hito }] } },
             },
           },
-          {
-            buttonList: {
-              buttons: hitos.map((hito) => ({
-                text: hito,
-                onClick: { action: { function: 'lanzarHitoManual', parameters: [{ key: 'hito', value: hito }] } },
-              })),
-            },
-          },
-        ],
-      },
-    ],
-  };
+        };
+      }),
+    });
+  });
+  return { header: { title: 'Lanza un paso a mano', subtitle: 'Solo en el ritual de pruebas' }, sections };
 }
 
 // Fecha 'AAAA-MM-DD' de un hito ({ dia: 1 = lunes }) en la semana que empieza en lunes.
@@ -899,4 +919,8 @@ function mensajeTemasAplazados(ritual, sesion, temas) {
       `La ${ritual.nombre} del ${fechaLarga(sesion)} ya no está en el calendario. ` +
       `Los temas seleccionados (${lista}) vuelven al backlog con preferencia para la próxima sesión.`,
   };
+}
+
+function mayuscula_(texto) {
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
