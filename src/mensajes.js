@@ -514,17 +514,6 @@ function fechaDeHito_(lunes, cuando) {
   return d.toISOString().slice(0, 10);
 }
 
-function antesDelPlazo_(hoy, hora, fechaPlazo, horaPlazo) {
-  return hoy < fechaPlazo || (hoy === fechaPlazo && (!hora || hora < horaPlazo));
-}
-
-// Fecha 'AAAA-MM-DD' de un hito ({ dia: 1 = lunes }) en la semana que empieza en lunes.
-function fechaDeHito_(lunes, cuando) {
-  const d = new Date(`${lunes}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + cuando.dia - 1);
-  return d.toISOString().slice(0, 10);
-}
-
 // Día de la semana de un hito ({ dia: 1 = lunes }) para los textos.
 function diaDeHito_(cuando) {
   return DIAS_SEMANA[cuando.dia % 7];
