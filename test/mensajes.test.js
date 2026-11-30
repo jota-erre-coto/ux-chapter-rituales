@@ -297,13 +297,13 @@ test('la convocatoria destaca la sesión y la hora de cierre, con «Proponer tem
   assert.equal(acta.type, 'OUTLINED');
 });
 
-test('/hito agrupa los pasos por día y explica cuándo se lanzan y qué hacen', () => {
+test('/hito agrupa los pasos por día, sin repetirlo, con la hora delante del nombre', () => {
   const horarios = { convocatoria: { dia: 1, hora: '11:00' }, anuncio: { dia: 2, hora: '12:00' } };
   const dialogo = conPrioridad('dialogoLanzarHito')(['convocatoria', 'sinSesion', 'anuncio'], horarios);
-  assert.equal(JSON.stringify(dialogo.sections.slice(1).map((s) => s.header)), JSON.stringify(['Lunes', 'Martes', 'Si no hay sesión']));
-  const convocatoria = dialogo.sections[1].widgets[0].decoratedText;
-  assert.equal(convocatoria.topLabel, 'Lunes, 11:00');
-  assert.equal(convocatoria.text, '<b>Convocatoria</b>');
+  assert.equal(JSON.stringify(dialogo.sections.map((s) => s.header)), JSON.stringify(['Lunes', 'Martes']));
+  const [convocatoria, sinSesion] = dialogo.sections[0].widgets.map((w) => w.decoratedText);
+  assert.match(convocatoria.text, /11:00.*<b>Convocatoria<\/b>/);
+  assert.equal(convocatoria.topLabel, undefined);
+  assert.match(sinSesion.text, /11:00.*Semana sin sesión/);
   assert.equal(convocatoria.button.onClick.action.parameters[0].value, 'convocatoria');
-  assert.equal(dialogo.sections[3].widgets[0].decoratedText.topLabel, 'Lunes, 11:00');
 });

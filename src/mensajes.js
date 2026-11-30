@@ -459,13 +459,15 @@ function mensajeSinSesion(ritual, lunes) {
 
 // Pasos que se pueden lanzar con /hito, agrupados en el orden de la semana.
 // grupo: título de la sección; nombre y que: lo que lee quien lanza el paso.
+// Pasos que se pueden lanzar con /hito. nombre y que: lo que lee quien lanza el paso.
+// comoHito: de qué hito toma la hora («Semana sin sesión» va en lugar de la convocatoria).
 const PASOS_MANUALES_ = [
-  { hito: 'convocatoria', grupo: 'Lunes', nombre: 'Convocatoria', que: 'Publica en el espacio la llamada a proponer temas.' },
-  { hito: 'propuesta', grupo: 'Lunes', nombre: 'Propuesta de temas', que: 'Te envía la propuesta de temas para que la confirmes.' },
-  { hito: 'confirmacion', grupo: 'Martes', nombre: 'Confirmación de responsables', que: 'Pide a cada responsable que confirme su tema.' },
-  { hito: 'plazoSustitucion', grupo: 'Martes', nombre: 'Plazo de sustitución', que: 'Ofrece un sustituto para cada tema que no se va a presentar.' },
-  { hito: 'anuncio', grupo: 'Martes', nombre: 'Anuncio de la sesión', que: 'Anuncia la sesión en el espacio, con un hilo por tema.' },
-  { hito: 'sinSesion', grupo: 'Si no hay sesión', nombre: 'Semana sin sesión', que: 'Publica en el espacio que esta semana no hay sesión. Sustituye a la convocatoria.', comoHito: 'convocatoria' },
+  { hito: 'convocatoria', nombre: 'Convocatoria', que: 'Publica en el espacio la llamada a proponer temas.' },
+  { hito: 'sinSesion', nombre: 'Semana sin sesión', que: 'Publica en el espacio que esta semana no hay sesión. Sustituye a la convocatoria.', comoHito: 'convocatoria' },
+  { hito: 'propuesta', nombre: 'Propuesta de temas', que: 'Te envía la propuesta de temas para que la confirmes.' },
+  { hito: 'confirmacion', nombre: 'Confirmación de responsables', que: 'Pide a cada responsable que confirme su tema.' },
+  { hito: 'plazoSustitucion', nombre: 'Plazo de sustitución', que: 'Ofrece un sustituto para cada tema que no se va a presentar.' },
+  { hito: 'anuncio', nombre: 'Anuncio de la sesión', que: 'Anuncia la sesión en el espacio, con un hilo por tema.' },
 ];
 
 function nombreDePaso(hito) {
@@ -473,34 +475,35 @@ function nombreDePaso(hito) {
   return paso ? paso.nombre : hito;
 }
 
-// Diálogo de /hito: los pasos agrupados por día, cada uno con su hora, qué hace y su botón.
-// hitos: los que se pueden lanzar; horarios: ritual.hitos ({ hito: { dia, hora } }).
+// Diálogo de /hito: una sección por día y una fila de dos líneas por paso (hora y nombre,
+// y debajo qué hace), para que quepa sin scroll. hitos: los que se pueden lanzar;
+// horarios: ritual.hitos ({ hito: { dia, hora } }).
 function dialogoLanzarHito(hitos, horarios) {
-  const pasos = PASOS_MANUALES_.filter((p) => hitos.includes(p.hito));
-  const grupos = [...new Set(pasos.map((p) => p.grupo))];
-  const sections = [parrafo_(gris_('Se ejecuta ahora, como si hubiera llegado su hora, sobre la sesión de esta semana.'))];
-  grupos.forEach((grupo) => {
-    sections.push({
-      header: grupo,
-      widgets: pasos.filter((p) => p.grupo === grupo).map((p) => {
-        const cuando = (horarios || {})[p.comoHito || p.hito];
-        return {
-          decoratedText: {
-            topLabel: cuando ? `${mayuscula_(DIAS_SEMANA[cuando.dia % 7])}, ${cuando.hora}` : "",
-            text: `<b>${p.nombre}</b>`,
-            bottomLabel: p.que,
-            wrapText: true,
-            button: {
-              text: 'Lanzar',
-              type: 'OUTLINED',
-              onClick: { action: { function: 'lanzarHitoManual', parameters: [{ key: 'hito', value: p.hito }] } },
-            },
-          },
-        };
-      }),
-    });
-  });
-  return { header: { title: 'Lanza un paso a mano', subtitle: 'Solo en el ritual de pruebas' }, sections };
+  const pasos = PASOS_MANUALES_.filter((p) => hitos.includes(p.hito))
+    .map((p) => Object.assign({ cuando: (horarios || {})[p.comoHito || p.hito] || {} }, p));
+  const dias = [...new Set(pasos.map((p) => p.cuando.dia))];
+  const sections = dias.map((dia) => ({
+    header: dia === undefined ? 'Otros' : mayuscula_(DIAS_SEMANA[dia % 7]),
+    widgets: pasos.filter((p) => p.cuando.dia === dia).map((p) => ({
+      decoratedText: {
+        text: p.cuando.hora ? `${gris_(p.cuando.hora)}  <b>${p.nombre}</b>` : `<b>${p.nombre}</b>`,
+        bottomLabel: p.que,
+        wrapText: true,
+        button: {
+          text: 'Lanzar',
+          type: 'OUTLINED',
+          onClick: { action: { function: 'lanzarHitoManual', parameters: [{ key: 'hito', value: p.hito }] } },
+        },
+      },
+    })),
+  }));
+  return {
+    header: {
+      title: 'Lanza un paso a mano',
+      subtitle: 'Se ejecuta ahora, como si hubiera llegado su hora, sobre la sesión de esta semana.',
+    },
+    sections,
+  };
 }
 
 // Fecha 'AAAA-MM-DD' de un hito ({ dia: 1 = lunes }) en la semana que empieza en lunes.
