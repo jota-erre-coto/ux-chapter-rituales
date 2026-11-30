@@ -497,10 +497,7 @@ function dialogoLanzarHito(hitos, horarios) {
       },
     })),
   }));
-  return {
-    header: { title: 'Lanza un paso a mano' },
-    sections,
-  };
+  return { sections };
 }
 
 // Fecha 'AAAA-MM-DD' de un hito ({ dia: 1 = lunes }) en la semana que empieza en lunes.
