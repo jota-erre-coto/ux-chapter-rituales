@@ -408,9 +408,9 @@ function mensajeConvocatoria(ritual, sesion) {
   const cierre = ritual.hitos.propuesta.hora;
   return {
     text:
-      `Convocatoria de temas para la ${ritual.nombre} del ${fechaLarga(sesion)}.\n` +
-      `Si quieres traer un tema, propónlo antes de las ${cierre} de hoy y lo tendremos en cuenta para esta sesión. ` +
-      'Si llega más tarde, se valorará para la siguiente.',
+      `*Convocatoria de temas: ${ritual.nombre}, ${fechaLarga(sesion)}*\n\n` +
+      `¿Quieres traer un tema? Proponlo antes de las *${cierre} de hoy*.\n` +
+      'Si llega más tarde, se valorará para la siguiente sesión.',
     cardsV2: [
       {
         cardId: 'convocatoria',
@@ -423,9 +423,11 @@ function mensajeConvocatoria(ritual, sesion) {
                     buttons: [
                       {
                         text: 'Proponer tema',
+                        type: 'FILLED',
+                        color: colorRgb_(COLORES_.marca),
                         onClick: { action: { function: 'abrirAltaTema', interaction: 'OPEN_DIALOG' } },
                       },
-                      botonActa_(ritual),
+                      Object.assign(botonActa_(ritual), { type: 'OUTLINED' }),
                     ],
                   },
                 },
