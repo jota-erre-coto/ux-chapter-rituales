@@ -47,7 +47,7 @@ const OPERACIONES_SERVICIO_ = {
     const destinatario = miembros.find((p) => p.email === tema.responsable);
     const avisado =
       Boolean(destinatario && destinatario.id) &&
-      Boolean(enviarPrivado_(destinatario.id, { text: textoAvisoAsignacion(tema, actor.nombre || actor.email) }));
+      Boolean(enviarPrivado_(destinatario.id, textoAvisoAsignacion(tema, actor.nombre || actor.email)));
     return { ok: true, tema, avisado };
   },
 

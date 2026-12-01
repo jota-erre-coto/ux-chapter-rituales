@@ -29,6 +29,13 @@ test('al reabrir por un error, conserva lo escrito y muestra los errores', () =>
 });
 
 const conPrioridad = cargar('dominio.js', 'prioridad.js', 'mensajes.js');
+// Texto de un mensaje en tarjeta: título, párrafos y temas, con <br> como salto de línea.
+const contenido = (m) => [m.text || ''].concat(
+  ...(m.cardsV2 || []).map((c) => c.card.sections.flatMap((s) => s.widgets).map((w) =>
+    (w.textParagraph && w.textParagraph.text) || (w.decoratedText && [w.decoratedText.topLabel, w.decoratedText.text, w.decoratedText.bottomLabel].join(' ')) || ''))
+).join('\n');
+const tituloDe = (m) => m.cardsV2[0].card.sections[0].widgets[0].textParagraph.text.match(/^<b>(.*?)<\/b>/)[1];
+const botonesDeTarjeta = (m) => [...m.cardsV2[0].card.sections[0].widgets.find((x) => x.buttonList).buttonList.buttons];
 const botones = (seccion) =>
   [...(seccion.widgets.find((w) => w.buttonList) || { buttonList: { buttons: [] } }).buttonList.buttons]
     .map((b) => b.text);
@@ -77,20 +84,22 @@ const ritualPruebas = { nombre: 'Design Review', actaId: 'ACTA', hitos: { propue
 
 test('la convocatoria nombra la sesión, el cierre de las 13:00 y abre el diálogo de alta', () => {
   const mensaje = conPrioridad('mensajeConvocatoria')(ritualPruebas, '2026-11-25');
-  assert.match(mensaje.text, /miércoles 25 de noviembre/);
-  assert.match(mensaje.text, /13:00/);
-  const boton = mensaje.cardsV2[0].card.sections[0].widgets[0].buttonList.buttons[0];
+  assert.match(contenido(mensaje), /miércoles 25 de noviembre/);
+  assert.match(contenido(mensaje), /13:00/);
+  const boton = botonesDeTarjeta(mensaje)[0];
   assert.equal(boton.text, 'Proponer tema');
   assert.equal(boton.onClick.action.function, 'abrirAltaTema');
   assert.equal(boton.onClick.action.interaction, 'OPEN_DIALOG');
-  const acta = mensaje.cardsV2[0].card.sections[0].widgets[0].buttonList.buttons[1];
+  const acta = botonesDeTarjeta(mensaje)[1];
   assert.equal(acta.onClick.openLink.url, 'https://docs.google.com/document/d/ACTA/edit');
 });
 
-test('una semana sin sesión se anuncia sin botón de proponer', () => {
+test('una semana sin sesión lo dice en el título y deja proponer tema como acción secundaria', () => {
   const mensaje = conPrioridad('mensajeSinSesion')(ritualPruebas, '2026-11-23');
-  assert.match(mensaje.text, /no hay Design Review/);
-  assert.equal(mensaje.cardsV2, undefined);
+  assert.equal(tituloDe(mensaje), 'Esta semana no hay Design Review');
+  const [proponer] = botonesDeTarjeta(mensaje);
+  assert.equal(proponer.onClick.action.function, 'abrirAltaTema');
+  assert.equal(proponer.type, 'OUTLINED');
 });
 
 const ritualPropuesta = {
@@ -116,7 +125,7 @@ test('la propuesta pendiente muestra los temas, los minutos, el plazo y los tres
     [temaPropuesto({ id: 'DR-003' })],
     '2026-11-23'
   );
-  assert.match(mensaje.text, /miércoles 25 de noviembre/);
+  assert.equal(tituloDe(mensaje), 'Propuesta de temas: Design Review, miércoles 25 de noviembre');
   const pie = JSON.stringify(mensaje.cardsV2);
   assert.match(pie, /Ocupan 45 de los 60 minutos/);
   assert.match(pie, /Sustitutos si alguien no confirma: «Tag» \(DR-003\)/);
@@ -129,7 +138,7 @@ test('la propuesta confirmada no tiene botones y una vacía solo deja añadir', 
   const mensajePropuesta = conPrioridad('mensajePropuesta');
   const base = { claveRitual: 'pruebas', lunes: '2026-11-23', sesion: '2026-11-25' };
   const confirmada = mensajePropuesta(ritualPropuesta, Object.assign({ estado: 'confirmada', confirmadaPor: 'Jota' }, base), [temaPropuesto({})], [], '2026-11-23');
-  assert.match(confirmada.text, /^Propuesta confirmada para la/);
+  assert.match(tituloDe(confirmada), /^Propuesta confirmada: Design Review/);
   assert.deepEqual(botonesDe(confirmada), []);
   const vacia = mensajePropuesta(ritualPropuesta, Object.assign({ estado: 'pendiente' }, base), [], [], '2026-11-23');
   assert.deepEqual(botonesDe(vacia), ['Añadir tema']);
@@ -149,7 +158,7 @@ test('si la propuesta llega al suplente, dice por qué', () => {
     { claveRitual: 'pruebas', lunes: '2026-11-23', sesion: '2026-11-25', estado: 'pendiente', enSustitucion: true },
     [temaPropuesto({})], [], '2026-11-23'
   );
-  assert.match(mensaje.text, /^Te llega a ti porque jcoto@civitatis.com está fuera de la oficina/);
+  assert.match(contenido(mensaje), /<\/b><br><br>Te llega a ti porque jcoto@civitatis.com está fuera de la oficina/);
 });
 
 test('la propuesta nombra a las personas por su nombre si lo conoce', () => {
@@ -164,7 +173,7 @@ test('la propuesta nombra a las personas por su nombre si lo conoce', () => {
   const pie = JSON.stringify(mensaje.cardsV2);
   assert.match(pie, /responsable: Ana Toca/);
   assert.match(pie, /responsable: otra@civitatis.com/);
-  assert.match(mensaje.text, /porque Jota Coto está fuera de la oficina/);
+  assert.match(contenido(mensaje), /porque Jota Coto está fuera de la oficina/);
 });
 
 test('la propuesta no menciona el plazo de confirmación si ya ha pasado', () => {
@@ -187,7 +196,8 @@ const botonesTarjeta = (m) => {
 test('la petición de confirmación abre diálogo solo si faltan contexto o enlace', () => {
   const peticion = conRonda('mensajePeticionConfirmacion');
   const sinInfo = peticion(ritualRonda, propuestaRonda, temaPropuesto({ contexto: '', enlace: '' }));
-  assert.match(sinInfo.text, /antes de las 11:45/);
+  assert.match(contenido(sinInfo), /<b>Confirma antes de las 11:45 de hoy/);
+  assert.equal(botonesTarjeta(sinInfo)[0].type, 'FILLED');
   assert.equal(botonesTarjeta(sinInfo)[0].onClick.action.interaction, 'OPEN_DIALOG');
   assert.equal(botonesTarjeta(sinInfo)[1].text, 'No puedo');
   const completo = peticion(ritualRonda, propuestaRonda, temaPropuesto({ contexto: 'x', enlace: 'https://a.b' }));
@@ -198,10 +208,11 @@ test('la oferta de sustituto lleva Sustituir, o solo quitar si no hay sustituto'
   const oferta = conRonda('mensajeOfertaSustituto');
   const sale = temaPropuesto({ id: 'DR-1' });
   const con = oferta(ritualRonda, propuestaRonda, sale, temaPropuesto({ id: 'DR-5' }), 'no_puede');
-  assert.match(con.text, /no puede presentar «.*» \(DR-1\)/);
+  assert.equal(tituloDe(con), 'atoca@civitatis.com no puede presentar su tema');
+  assert.match(contenido(con), /«Tag» \(DR-1\)/);
   assert.deepEqual(botonesTarjeta(con).map((b) => b.text), ['Sustituir', 'No sustituir']);
   const sin = oferta(ritualRonda, propuestaRonda, sale, null, 'pendiente');
-  assert.match(sin.text, /no ha confirmado «Tag» \(DR-1\)/);
+  assert.equal(tituloDe(sin), 'atoca@civitatis.com no ha confirmado su tema');
   assert.deepEqual(botonesTarjeta(sin).map((b) => b.text), ['Quitarlo de la sesión']);
 });
 
@@ -216,10 +227,12 @@ const ritualAnuncio = { nombre: 'Design Review', actaId: 'ACTA' };
 test('el anuncio dice fecha, quién facilita, los temas y enlaza el acta', () => {
   const m = conAnuncio('mensajeAnuncio')(ritualAnuncio, '2026-11-25',
     [temaPropuesto({ id: 'DR-1' }), temaPropuesto({ id: 'DR-2', duracion: 15 })], 'jcoto@civitatis.com');
-  assert.match(m.text, /miércoles 25 de noviembre\. La facilita jcoto@civitatis\.com/);
-  assert.match(m.text, /Temas de la sesión \(45 min\)/);
-  assert.match(m.text, /«Tag» \(DR-2\) · atoca@civitatis\.com · 15 min/);
-  const boton = m.cardsV2[0].card.sections[0].widgets[0].buttonList.buttons[0];
+  assert.equal(tituloDe(m), 'Design Review, miércoles 25 de noviembre');
+  assert.match(contenido(m), /La facilita jcoto@civitatis\.com/);
+  assert.match(contenido(m), /Temas \(45 min\)/);
+  assert.match(contenido(m), /• «Tag» · atoca@civitatis\.com · 15 min/);
+  assert.match(contenido(m), /<b>Deja tus dudas en el hilo de cada tema/);
+  const boton = botonesDeTarjeta(m)[0];
   assert.equal(boton.onClick.openLink.url, 'https://docs.google.com/document/d/ACTA/edit');
 });
 
@@ -243,8 +256,8 @@ test('un tema sin contexto ni enlace se anuncia sin esos bloques', () => {
 
 test('la cancelación avisa de que los temas pasan con preferencia solo si los había', () => {
   const cancelar = conAnuncio('mensajeCancelacion');
-  assert.match(cancelar(ritualAnuncio, '2026-11-25', true).text, /pasan con preferencia/);
-  assert.doesNotMatch(cancelar(ritualAnuncio, '2026-11-25', false).text, /preferencia/);
+  assert.match(contenido(cancelar(ritualAnuncio, '2026-11-25', true)), /vuelven al backlog con preferencia/);
+  assert.doesNotMatch(contenido(cancelar(ritualAnuncio, '2026-11-25', false)), /preferencia/);
 });
 
 const temaMis = (extra) => Object.assign({ id: 'DR-001', titulo: 'Tag', estado: 'propuesto', tipo: 'Informar', duracion: 15,
@@ -290,9 +303,9 @@ test('al volver de descartar se conserva la vista', () => {
 
 test('la convocatoria destaca la sesión y la hora de cierre, con «Proponer tema» como botón principal', () => {
   const mensaje = conPrioridad('mensajeConvocatoria')(ritualPruebas, '2026-11-25');
-  assert.match(mensaje.text, /^\*Convocatoria de temas: Design Review, miércoles 25 de noviembre\*\n\n/);
-  assert.match(mensaje.text, /Proponlo antes de las \*13:00 de hoy\*/);
-  const [proponer, acta] = mensaje.cardsV2[0].card.sections[0].widgets[0].buttonList.buttons;
+  assert.equal(tituloDe(mensaje), 'Convocatoria de temas: Design Review, miércoles 25 de noviembre');
+  assert.match(contenido(mensaje), /<b>Proponlo antes de las 13:00 de hoy\.<\/b>/);
+  const [proponer, acta] = botonesDeTarjeta(mensaje);
   assert.equal(proponer.type, 'FILLED');
   assert.equal(acta.type, 'OUTLINED');
 });
@@ -318,8 +331,8 @@ test('el martes a partir de las 11:00 la propuesta ya no pide confirmar antes de
 
 test('si cancela el suplente, le dice que pida al organizador que quite el evento', () => {
   const decidido = conPrioridad('mensajeSinTemasDecidido');
-  assert.match(decidido('cancelar', 'Jota Coto').text, /si hay que quitarlo, pídeselo a Jota Coto\./);
-  assert.match(decidido('cancelar', '').text, /quítalo tú si hace falta/);
+  assert.match(contenido(decidido('cancelar', 'Jota Coto')), /si hay que quitarlo, <b>pídeselo a Jota Coto\.<\/b>/);
+  assert.match(contenido(decidido('cancelar', '')), /<b>quítalo tú si hace falta\.<\/b>/);
 });
 
 test('al suplente le explica por qué le llegan los mensajes de gestión', () => {
@@ -337,7 +350,7 @@ test('al suplente le explica por qué le llegan los mensajes de gestión', () =>
 test('el aviso sin confirmar dice qué deja de pasar esta semana', () => {
   const aviso = conRonda('mensajeSinConfirmar')(Object.assign({ nombre: 'Design Review' }, ritualPropuesta), '2026-11-25', '');
   // En tarjeta: en privado Chat lee el texto como Markdown y pierde negritas y saltos.
-  assert.equal(aviso.text, undefined);
+  assert.equal(aviso.text, '');
   assert.match(aviso.fallbackText, /^Propuesta sin confirmar: Design Review, /);
   const texto = aviso.cardsV2[0].card.sections[0].widgets[0].textParagraph.text;
   assert.match(texto, /^<b>Propuesta sin confirmar: Design Review, [^<]+<\/b><br><br>A las 11:00 de hoy seguía pendiente/);
@@ -352,4 +365,26 @@ test('/hito enseña con su clave un paso que todavía no tiene nombre', () => {
   const ultima = dialogo.sections[dialogo.sections.length - 1];
   assert.equal(ultima.header, 'Miércoles');
   assert.match(ultima.widgets[0].decoratedText.text, /avisoSinNotas/);
+});
+
+test('todos los avisos van en tarjeta, con el título en negrita y en la notificación', () => {
+  const ronda = conRonda;
+  const tema = temaPropuesto({ id: 'DR-1' });
+  const mensajes = [
+    conPrioridad('mensajeConvocatoria')(ritualPruebas, '2026-11-25'),
+    conPrioridad('mensajeSinSesion')(ritualPruebas, '2026-11-23'),
+    ronda('mensajePeticionConfirmacion')(ritualRonda, propuestaRonda, tema),
+    ronda('mensajeConfirmacionRespondida')(ritualRonda, propuestaRonda, tema, 'no_puede'),
+    ronda('mensajeSustitucionResuelta')(tema, null),
+    ronda('mensajeAvisoSustituto')(ritualRonda, propuestaRonda, tema),
+    ronda('mensajeSinTemas')(ritualRonda, propuestaRonda),
+    conAnuncio('mensajeSesionAbierta')(ritualAnuncio, '2026-11-25', 'Jota'),
+    conAnuncio('mensajeTemasAplazados')(ritualAnuncio, '2026-11-25', [{ id: 'DR-1', titulo: 'Tag' }]),
+    conPrioridad('textoAvisoAsignacion')(tema, 'Jota'),
+  ];
+  mensajes.forEach((m) => {
+    assert.equal(m.text, '');
+    assert.equal(tituloDe(m), m.fallbackText);
+  });
+  assert.match(contenido(mensajes[mensajes.length - 1]), /<b>Revisa sus datos con \/mis-temas\.<\/b>/);
 });
