@@ -105,10 +105,10 @@ function dialogoAviso(texto) {
 function textoTemaGuardado(tema) {
   return (
     `Tema guardado en el backlog: «${tema.titulo}» (${tema.id}).\n` +
-    `${tema.tipo} · ${tema.duracion} min · urgencia ${tema.urgencia} · ${preparacionEnTercera_(tema.preparacion)}.\n` +
+    `${tema.tipo} · ${tema.duracion} min · urgencia ${tema.urgencia} · ${preparacionEnTercera_(tema.preparacion)}.\n\n` +
     'Cada lunes a las 13:00 se eligen los temas de la sesión de esa semana. Si entra el tuyo, ' +
-    'te pediremos el martes a las 11:00 que confirmes que lo llevas. Ese aviso te llega por el chat ' +
-    'con Rituales del Chapter UX: si aún no lo has abierto, ábrelo.'
+    'el martes a las 11:00 te pediremos que confirmes que lo llevas.\n\n' +
+    'Esa petición te llega por el chat con Rituales del Chapter UX: si aún no lo has abierto, ábrelo.'
   );
 }
 
@@ -242,12 +242,15 @@ function dialogoConfirmarDescarte(tema, vista) {
 
 // Aviso privado al responsable de un tema asignado.
 function textoAvisoAsignacion(tema, quienAsigna) {
-  return (
-    `${quienAsigna} te ha asignado el tema «${tema.titulo}» (${tema.id}) para la Design Review. ` +
-    'Eres su responsable: lo preparas y lo presentas.\n' +
-    'Cuando entre en una sesión, te pediremos que confirmes que lo llevas o que avises de que no puedes.\n' +
-    'Revisa sus datos y edítalos con /mis-temas.'
-  );
+  return aviso_('asignacion', {
+    titulo: `${quienAsigna} te ha asignado un tema para la Design Review`,
+    parrafos: [
+      `«${tema.titulo}» (${tema.id})`,
+      'Eres su responsable: lo preparas y lo presentas. Cuando entre en una sesión, te pediremos que ' +
+        'confirmes que lo llevas o que avises de que no puedes.',
+      '<b>Revisa sus datos con /mis-temas.</b>',
+    ],
+  });
 }
 
 // Nombres de las personas en los textos. nombres: { email: nombre } de los miembros
@@ -288,14 +291,15 @@ function preparacionEnTercera_(preparacion) {
   return textos[preparacion] || preparacion;
 }
 
-// Respuesta a quien asigna, según se haya podido avisar o no al responsable.
+// Respuesta a quien asigna, según se haya podido avisar o no al responsable. Texto
+// plano: párrafos separados por una línea en blanco, que Chat respeta siempre.
 function textoTemaAsignado(tema, avisado) {
   const quien = responsableDe_(tema);
   const aviso = avisado
     ? `Se ha avisado a ${quien} por mensaje privado.`
-    : `No se ha podido avisar a ${quien}: todavía no ha abierto un chat con la app. Díselo tú. ` +
+    : `No se ha podido avisar a ${quien}: todavía no ha abierto un chat con la app. Avísale tú y pídele que lo abra. ` +
       'Mientras no lo abra, no recibirá la petición de confirmación del martes.';
-  return `Tema «${tema.titulo}» (${tema.id}) asignado a ${quien}.\n${aviso}`;
+  return `Tema «${tema.titulo}» (${tema.id}) asignado a ${quien}.\n\n${aviso}`;
 }
 
 function textoTemaEditado(tema) {
@@ -406,38 +410,14 @@ function fechaCorta(fecha) {
 // ritual: { nombre, hitos }; sesion: fecha de la sesión de la semana.
 function mensajeConvocatoria(ritual, sesion) {
   const cierre = ritual.hitos.propuesta.hora;
-  return {
-    text:
-      `*Convocatoria de temas: ${ritual.nombre}, ${fechaLarga(sesion)}*\n\n` +
-      `¿Quieres traer un tema? Proponlo antes de las *${cierre} de hoy*.\n` +
-      'Si llega más tarde, se valorará para la siguiente sesión.',
-    cardsV2: [
-      {
-        cardId: 'convocatoria',
-        card: {
-          sections: [
-            {
-              widgets: [
-                {
-                  buttonList: {
-                    buttons: [
-                      {
-                        text: 'Proponer tema',
-                        type: 'FILLED',
-                        color: colorRgb_(COLORES_.marca),
-                        onClick: { action: { function: 'abrirAltaTema', interaction: 'OPEN_DIALOG' } },
-                      },
-                      Object.assign(botonActa_(ritual), { type: 'OUTLINED' }),
-                    ],
-                  },
-                },
-              ],
-            },
-          ],
-        },
-      },
+  return aviso_('convocatoria', {
+    titulo: `Convocatoria de temas: ${ritual.nombre}, ${fechaLarga(sesion)}`,
+    parrafos: [
+      `¿Quieres traer un tema? <b>Proponlo antes de las ${cierre} de hoy.</b><br>` +
+        'Si llega más tarde, se valorará para la siguiente sesión.',
     ],
-  };
+    botones: [principal_(botonProponer_()), secundario_(botonActa_(ritual))],
+  });
 }
 
 // Enlace al Documento de sesiones, para llegar a lo acordado en sesiones anteriores.
@@ -451,11 +431,18 @@ function botonActa_(ritual) {
 
 // Aviso del lunes cuando esa semana no hay sesión. lunes: 'AAAA-MM-DD'.
 function mensajeSinSesion(ritual, lunes) {
-  return {
-    text:
-      `Esta semana no hay ${ritual.nombre}, así que no hay convocatoria de temas. ` +
-      'Los temas del backlog siguen ahí para la próxima sesión, y puedes proponer nuevos con /tema.',
-  };
+  return aviso_('sin-sesion', {
+    titulo: `Esta semana no hay ${ritual.nombre}`,
+    parrafos: [
+      'No hay convocatoria de temas. Los temas del backlog siguen ahí para la próxima sesión.',
+      '¿Tienes un tema? Puedes proponerlo cuando quieras.',
+    ],
+    botones: [secundario_(botonProponer_())],
+  });
+}
+
+function botonProponer_() {
+  return { text: 'Proponer tema', onClick: { action: { function: 'abrirAltaTema', interaction: 'OPEN_DIALOG' } } };
 }
 
 // Pasos que se pueden lanzar con /hito. nombre y que: lo que lee quien lanza el paso.
@@ -527,81 +514,72 @@ function mensajePropuesta(ritual, propuesta, seleccion, sustitutos, hoy, hora) {
   const minutos = seleccion.reduce((suma, t) => suma + t.duracion, 0);
   const confirmada = propuesta.estado === 'confirmada';
   const plazo = ritual.hitos.confirmacion;
+  const cuandoPlazo = `el ${diaDeHito_(plazo)} a las ${plazo.hora}`;
   const parametros = [
     { key: 'ritual', value: propuesta.claveRitual },
     { key: 'lunes', value: propuesta.lunes },
   ];
-
+  const fecha = `${ritual.nombre}, ${fechaLarga(propuesta.sesion)}`;
   const porAusencia =
     propuesta.enSustitucion && !confirmada
-      ? `Te llega a ti porque ${propuesta.organizadorNombre || ritual.organizador} está fuera de la oficina.\n`
+      ? `Te llega a ti porque ${propuesta.organizadorNombre || ritual.organizador} está fuera de la oficina.`
       : '';
-  const cabecera = confirmada
-    ? `Propuesta confirmada para la ${ritual.nombre} del ${fechaLarga(propuesta.sesion)}.`
-    : `${porAusencia}Propuesta de temas para la ${ritual.nombre} del ${fechaLarga(propuesta.sesion)}.`;
 
-  const sections = [];
+  // Lo que hay que hacer va arriba, tras el título.
+  const parrafos = [];
   if (!seleccion.length) {
-    sections.push({
-      widgets: [
-        {
-          textParagraph: {
-            text: `No hay ningún tema del backlog que se pueda proponer: los que tienen «Falta preparación» no entran. Si alguno se prepara a tiempo, añádelo antes del ${diaDeHito_(plazo)} a las ${plazo.hora} o esta semana no habrá temas que anunciar.`,
-          },
-        },
-      ],
-    });
-  }
-  seleccion.forEach((t) => {
-    const detalle = [`responsable: ${responsableDe_(t)}`, `urgencia ${urgenciaEfectiva(t, hoy)}`, preparacionEnTercera_(t.preparacion)];
-    if (t.preferencia) detalle.push('aplazado de la sesión anterior');
-    sections.push({
-      widgets: [
-        {
-          decoratedText: {
-            topLabel: `${t.id} · ${t.duracion} min · ${t.tipo}`,
-            text: t.titulo,
-            bottomLabel: detalle.join(' · '),
-            wrapText: true,
-          },
-        },
-      ],
-    });
-  });
-
-  const pie = [`Ocupan ${minutos} de los ${ritual.duracionSesionMin} minutos de la sesión.`];
-  if (sustitutos.length && !confirmada) {
-    pie.push(`Sustitutos si alguien no confirma: ${sustitutos.map((t) => `«${t.titulo}» (${t.id})`).join(', ')}.`);
-  }
-  const cuandoPlazo = `el ${diaDeHito_(plazo)} a las ${plazo.hora}`;
-  if (confirmada) {
-    pie.push(`${cuandoPlazo[0].toUpperCase()}${cuandoPlazo.slice(1)} pediremos a cada responsable que confirme su tema.`);
-  } else if (seleccion.length && antesDelPlazo_(hoy, hora, fechaDeHito_(propuesta.lunes, plazo), plazo.hora)) {
+    parrafos.push(
+      'No hay ningún tema del backlog que se pueda proponer: los que tienen «Falta preparación» no entran. ' +
+        `Si alguno se prepara a tiempo, <b>añádelo antes del ${diaDeHito_(plazo)} a las ${plazo.hora}</b> ` +
+        'o esta semana no habrá temas que anunciar.'
+    );
+  } else if (confirmada) {
+    parrafos.push(`${mayuscula_(cuandoPlazo)} pediremos a cada responsable que confirme su tema.`);
+  } else if (antesDelPlazo_(hoy, hora, fechaDeHito_(propuesta.lunes, plazo), plazo.hora)) {
     // Si el plazo ya ha pasado (una propuesta lanzada a mano), no se menciona.
-    pie.push(
-      `Confírmala antes del ${diaDeHito_(plazo)} a las ${plazo.hora}. Entonces pediremos a cada responsable que confirme su tema. ` +
-        'Si no la confirmas, esta semana no se anunciará ningún tema.'
+    parrafos.push(
+      `<b>Confírmala antes del ${diaDeHito_(plazo)} a las ${plazo.hora}.</b> Entonces pediremos a cada ` +
+        'responsable que confirme su tema. Si no la confirmas, esta semana no se anunciará ningún tema.'
     );
   }
-  const widgetsPie = [{ textParagraph: { text: pie.join('<br>') } }];
-  if (!confirmada) {
-    const botones = [];
-    if (seleccion.length)
-      botones.push({ text: 'Confirmar', onClick: { action: { function: 'confirmarPropuesta', parameters: parametros } } });
-    botones.push({
-      text: seleccion.length ? 'Cambiar tema' : 'Añadir tema',
-      onClick: { action: { function: 'abrirCambioTema', parameters: parametros, interaction: 'OPEN_DIALOG' } },
-    });
-    if (seleccion.length > 1)
-      botones.push({
-        text: 'Dejar solo uno',
-        onClick: { action: { function: 'abrirSoloUno', parameters: parametros, interaction: 'OPEN_DIALOG' } },
-      });
-    widgetsPie.push({ buttonList: { buttons: botones } });
-  }
-  sections.push({ widgets: widgetsPie });
 
-  return { text: cabecera, cardsV2: [{ cardId: 'propuesta', card: { sections } }] };
+  const widgets = seleccion.map((t) => {
+    const detalle = [`responsable: ${responsableDe_(t)}`, `urgencia ${urgenciaEfectiva(t, hoy)}`, preparacionEnTercera_(t.preparacion)];
+    if (t.preferencia) detalle.push('aplazado de la sesión anterior');
+    return {
+      decoratedText: {
+        topLabel: `${t.id} · ${t.duracion} min · ${t.tipo}`,
+        text: t.titulo,
+        bottomLabel: detalle.join(' · '),
+        wrapText: true,
+      },
+    };
+  });
+  if (seleccion.length) {
+    const pie = [`Ocupan ${minutos} de los ${ritual.duracionSesionMin} minutos de la sesión.`];
+    if (sustitutos.length && !confirmada) {
+      pie.push(`Sustitutos si alguien no confirma: ${sustitutos.map((t) => `«${t.titulo}» (${t.id})`).join(', ')}.`);
+    }
+    widgets.push({ textParagraph: { text: gris_(pie.join('<br>')) } });
+  }
+
+  const botones = [];
+  if (!confirmada) {
+    const abrir = (funcion) => ({ action: { function: funcion, parameters: parametros, interaction: 'OPEN_DIALOG' } });
+    if (seleccion.length)
+      botones.push(principal_({ text: 'Confirmar', onClick: { action: { function: 'confirmarPropuesta', parameters: parametros } } }));
+    const cambiar = { text: seleccion.length ? 'Cambiar tema' : 'Añadir tema', onClick: abrir('abrirCambioTema') };
+    botones.push(seleccion.length ? secundario_(cambiar) : principal_(cambiar));
+    if (seleccion.length > 1) botones.push(secundario_({ text: 'Dejar solo uno', onClick: abrir('abrirSoloUno') }));
+  }
+
+  return aviso_('propuesta', {
+    titulo: confirmada ? `Propuesta confirmada: ${fecha}` : `Propuesta de temas: ${fecha}`,
+    porAusencia,
+    parrafos,
+    widgets,
+    botones,
+  });
 }
 
 // Diálogo de «Cambiar tema»: qué sale (o ninguno, para añadir) y qué entra.
@@ -671,12 +649,15 @@ function dialogoSoloUno(seleccion, parametros) {
 
 // Aviso del martes cuando la propuesta no se confirmó.
 function mensajeSinConfirmar(ritual, sesion, porAusencia) {
-  return {
-    text:
-      (porAusencia || '') +
-      `La propuesta de temas para la ${ritual.nombre} del ${fechaLarga(sesion)} no se ha confirmado, ` +
-      'así que esta semana no habrá anuncio. Los temas siguen en el backlog.',
-  };
+  return aviso_('sin-confirmar', {
+    titulo: `Propuesta sin confirmar: ${ritual.nombre}, ${fechaLarga(sesion)}`,
+    porAusencia,
+    parrafos: [
+      `A las ${ritual.hitos.confirmacion.hora} de hoy seguía pendiente, así que esta semana:<br>` +
+        vinetas_(['No se pide confirmación a quienes llevan los temas.', 'No se publica el anuncio de la sesión.']),
+      'Los temas siguen en el backlog.',
+    ],
+  });
 }
 
 // Parámetros comunes de los botones de la ronda de confirmación.
@@ -689,6 +670,34 @@ function parametrosRonda_(propuesta, extra) {
 
 function tarjeta_(cardId, widgets) {
   return [{ cardId, card: { sections: [{ widgets }] } }];
+}
+
+// Mensaje de la app en tarjeta: título en negrita, la línea de ausencia si le llega al
+// suplente, los párrafos (HTML; la negrita, solo para lo que hay que hacer o saber) y
+// después otros widgets y los botones. No se usa el texto del mensaje: en los privados
+// Chat lo lee como Markdown (*x* sale en cursiva y se pierden los saltos de línea).
+// fallbackText es lo que se ve en las notificaciones. text: '' borra el texto al
+// repintar mensajes enviados con la versión anterior.
+function aviso_(cardId, { titulo, porAusencia, parrafos, widgets, botones }) {
+  const cabecera = [`<b>${titulo}</b>`];
+  if (porAusencia && porAusencia.trim()) cabecera.push(porAusencia.trim());
+  const lista = [{ textParagraph: { text: cabecera.concat(parrafos || []).join('<br><br>') } }]
+    .concat(widgets || []);
+  if (botones && botones.length) lista.push(botones_(botones));
+  return { text: '', fallbackText: titulo, cardsV2: tarjeta_(cardId, lista) };
+}
+
+// Botón principal (la acción que se espera) y secundario.
+function principal_(boton) {
+  return Object.assign({ type: 'FILLED', color: colorRgb_(COLORES_.marca) }, boton);
+}
+
+function secundario_(boton) {
+  return Object.assign({ type: 'OUTLINED' }, boton);
+}
+
+function vinetas_(lineas) {
+  return lineas.map((l) => `• ${l}`).join('<br>');
 }
 
 function botones_(lista) {
@@ -704,13 +713,13 @@ function mensajePeticionConfirmacion(ritual, propuesta, tema) {
   const llevo = faltaInfo
     ? { text: 'Lo llevo', onClick: { action: { function: 'abrirConfirmacionTema', parameters: parametros, interaction: 'OPEN_DIALOG' } } }
     : { text: 'Lo llevo', onClick: { action: { function: 'confirmarTemaDirecto', parameters: parametros } } };
-  return {
-    text:
-      `Tu tema «${tema.titulo}» (${tema.id}) entra en la ${ritual.nombre} del ${fechaLarga(propuesta.sesion)}.\n` +
-      `Confirma antes de las ${plazo.hora} de hoy que lo llevas preparado: tendrás ${tema.duracion} min.\n` +
-      'Si no puedes, pulsa «No puedo» y se decidirá si otro tema ocupa su lugar. Si no respondes a tiempo, también.' +
-      (faltaInfo ? '\nAl confirmarlo, añade el contexto y el enlace para que el Chapter llegue preparado.' : ''),
-    cardsV2: tarjeta_('confirmacion', [
+  const accion =
+    `<b>Confirma antes de las ${plazo.hora} de hoy que lo llevas preparado.</b> Tendrás ${tema.duracion} min.` +
+    (faltaInfo ? '<br>Al confirmarlo, añade el contexto y el enlace para que el Chapter llegue preparado.' : '');
+  return aviso_('confirmacion', {
+    titulo: `Tu tema entra en la ${ritual.nombre} del ${fechaLarga(propuesta.sesion)}`,
+    parrafos: [accion],
+    widgets: [
       {
         decoratedText: {
           topLabel: `${tema.id} · ${tema.duracion} min · ${tema.tipo}`,
@@ -719,12 +728,13 @@ function mensajePeticionConfirmacion(ritual, propuesta, tema) {
           wrapText: true,
         },
       },
-      botones_([
-        llevo,
-        { text: 'No puedo', onClick: { action: { function: 'noPuedoTema', parameters: parametros } } },
-      ]),
-    ]),
-  };
+      { textParagraph: { text: gris_('Si no puedes o no respondes a tiempo, se decidirá si otro tema ocupa su lugar.') } },
+    ],
+    botones: [
+      principal_(llevo),
+      secundario_({ text: 'No puedo', onClick: { action: { function: 'noPuedoTema', parameters: parametros } } }),
+    ],
+  });
 }
 
 // Diálogo de «Lo llevo» cuando faltan contexto o enlace.
@@ -751,109 +761,116 @@ function dialogoConfirmarTema(tema, parametros, errores) {
 
 // La petición, ya respondida, sin botones.
 function mensajeConfirmacionRespondida(ritual, propuesta, tema, respuesta) {
-  const texto =
-    respuesta === CONFIRMACION.confirmado
-      ? `Confirmado: llevas «${tema.titulo}» (${tema.id}) a la ${ritual.nombre} del ${fechaLarga(propuesta.sesion)}. ` +
-        `Hoy a las ${ritual.hitos.anuncio.hora} se anuncia en el espacio y el Chapter podrá dejarte dudas en el hilo del tema.`
-      : `Entendido: «${tema.titulo}» (${tema.id}) no irá a la sesión del ${fechaLarga(propuesta.sesion)} y vuelve al backlog. ` +
-        'Puedes verlo en /mis-temas.';
-  return { text: texto, cardsV2: [] };
+  return respuesta === CONFIRMACION.confirmado
+    ? aviso_('confirmacion', {
+        titulo: `Confirmado: llevas «${tema.titulo}» a la ${ritual.nombre} del ${fechaLarga(propuesta.sesion)}`,
+        parrafos: [
+          `Hoy a las ${ritual.hitos.anuncio.hora} se anuncia en el espacio y el Chapter podrá dejarte dudas en el hilo del tema.`,
+        ],
+      })
+    : aviso_('confirmacion', {
+        titulo: `Entendido: «${tema.titulo}» no irá a la sesión del ${fechaLarga(propuesta.sesion)}`,
+        parrafos: ['Vuelve al backlog. Puedes verlo en /mis-temas.'],
+      });
 }
 
 // Oferta de sustituto para el organizador (o el suplente). motivo: 'no_puede' | 'sin_respuesta'.
 // porAusencia: texto de textoPorAusencia, si le llega al suplente.
 function mensajeOfertaSustituto(ritual, propuesta, sale, entra, motivo, porAusencia) {
   const limite = ritual.hitos.anuncio.hora;
-  const porque =
-    (porAusencia || '') +
-    (motivo === CONFIRMACION.noPuede
-      ? `${responsableDe_(sale)} no puede presentar «${sale.titulo}» (${sale.id}).`
-      : `${responsableDe_(sale)} no ha confirmado «${sale.titulo}» (${sale.id}).`) +
-    `\nDecide antes de las ${limite}, cuando se anuncia la sesión. Si no sustituyes o no decides, el tema sale de la sesión.`;
   const parametros = parametrosRonda_(propuesta, { sale: sale.id, entra: entra ? entra.id : '' });
   const widgets = [];
+  const botones = [];
   if (entra) {
-    widgets.push(
-      {
-        decoratedText: {
-          topLabel: `Tema que lo sustituiría · ${entra.id} · ${entra.duracion} min · ${entra.tipo}`,
-          text: entra.titulo,
-          bottomLabel:
-            entra.responsable === sale.responsable
-              ? `responsable: también ${responsableDe_(entra)} · ${preparacionEnTercera_(entra.preparacion)}`
-              : `responsable: ${responsableDe_(entra)} · ${preparacionEnTercera_(entra.preparacion)}`,
-          wrapText: true,
-        },
+    widgets.push({
+      decoratedText: {
+        topLabel: `Lo sustituiría · ${entra.id} · ${entra.duracion} min · ${entra.tipo}`,
+        text: entra.titulo,
+        bottomLabel:
+          entra.responsable === sale.responsable
+            ? `responsable: también ${responsableDe_(entra)} · ${preparacionEnTercera_(entra.preparacion)}`
+            : `responsable: ${responsableDe_(entra)} · ${preparacionEnTercera_(entra.preparacion)}`,
+        wrapText: true,
       },
-      botones_([
-        { text: 'Sustituir', onClick: { action: { function: 'aplicarSustitucion', parameters: parametros } } },
-        { text: 'No sustituir', onClick: { action: { function: 'rechazarSustitucion', parameters: parametros } } },
-      ])
+    });
+    botones.push(
+      principal_({ text: 'Sustituir', onClick: { action: { function: 'aplicarSustitucion', parameters: parametros } } }),
+      secundario_({ text: 'No sustituir', onClick: { action: { function: 'rechazarSustitucion', parameters: parametros } } })
     );
   } else {
-    widgets.push(
-      { textParagraph: { text: 'No hay ningún tema con preparación «Lista» que quepa en su lugar.' } },
-      botones_([{ text: 'Quitarlo de la sesión', onClick: { action: { function: 'rechazarSustitucion', parameters: parametros } } }])
+    widgets.push({ textParagraph: { text: 'No hay ningún tema con preparación «Lista» que quepa en su lugar.' } });
+    botones.push(
+      secundario_({ text: 'Quitarlo de la sesión', onClick: { action: { function: 'rechazarSustitucion', parameters: parametros } } })
     );
   }
-  return { text: porque, cardsV2: tarjeta_('sustitucion', widgets) };
+  return aviso_('sustitucion', {
+    titulo:
+      motivo === CONFIRMACION.noPuede
+        ? `${responsableDe_(sale)} no puede presentar su tema`
+        : `${responsableDe_(sale)} no ha confirmado su tema`,
+    porAusencia,
+    parrafos: [
+      `«${sale.titulo}» (${sale.id})`,
+      `<b>Decide antes de las ${limite}</b>, cuando se anuncia la sesión. Si no sustituyes o no decides, el tema sale de la sesión.`,
+    ],
+    widgets,
+    botones,
+  });
 }
 
 // La oferta ya resuelta, sin botones.
 function mensajeSustitucionResuelta(sale, entra) {
-  return {
-    text: entra
-      ? `Sustituido: «${entra.titulo}» (${entra.id}) entra en lugar de «${sale.titulo}» (${sale.id}).`
-      : `«${sale.titulo}» (${sale.id}) sale de la sesión sin sustituto.`,
-    cardsV2: [],
-  };
+  return entra
+    ? aviso_('sustitucion', { titulo: 'Sustituido', parrafos: [`«${entra.titulo}» (${entra.id}) entra en lugar de «${sale.titulo}» (${sale.id}).`] })
+    : aviso_('sustitucion', { titulo: 'Sin sustituto', parrafos: [`«${sale.titulo}» (${sale.id}) sale de la sesión.`] });
 }
 
 // Aviso al responsable de un tema que entra como sustituto.
 function mensajeAvisoSustituto(ritual, propuesta, tema) {
-  return {
-    text:
-      `Tu tema «${tema.titulo}» (${tema.id}) entra en la ${ritual.nombre} del ${fechaLarga(propuesta.sesion)} ` +
-      'porque otro tema no podrá presentarse. Como lo tenías listo, no hace falta que lo confirmes. ' +
-      `Se anuncia hoy a las ${ritual.hitos.anuncio.hora}. Si no puedes llevarlo, avisa antes a quien organiza la sesión.`,
-  };
+  return aviso_('aviso-sustituto', {
+    titulo: `Tu tema entra en la ${ritual.nombre} del ${fechaLarga(propuesta.sesion)}`,
+    parrafos: [
+      `«${tema.titulo}» (${tema.id}) ocupa el lugar de otro tema que no podrá presentarse. ` +
+        'Como lo tenías listo, no hace falta que lo confirmes.',
+      `Se anuncia hoy a las ${ritual.hitos.anuncio.hora}. <b>Si no puedes llevarlo, avisa antes a quien organiza la sesión.</b>`,
+    ],
+  });
 }
 
-// Cuando no queda ningún tema: cancelar la sesión o anunciarla como abierta.
+// Cuando no queda ningún tema: cancelar la sesión o anunciarla como abierta. Los dos
+// botones pesan igual: es una decisión, no hay una opción esperada.
 function mensajeSinTemas(ritual, propuesta, porAusencia) {
   const parametros = (decision) => parametrosRonda_(propuesta, { decision });
-  const limite = ritual.hitos.anuncio.hora;
-  return {
-    text: `${porAusencia || ''}No queda ningún tema confirmado para la ${ritual.nombre} del ${fechaLarga(propuesta.sesion)}.`,
-    cardsV2: tarjeta_('sin-temas', [
-      {
-        textParagraph: {
-          text:
-            `Decide antes de las ${limite}: cancelar la sesión o anunciarla como sesión abierta, sin temas preparados. ` +
-            'Si no decides, no se anunciará nada.',
-        },
-      },
-      botones_([
-        { text: 'Cancelar la sesión', onClick: { action: { function: 'decidirSinTemas', parameters: parametros('cancelar') } } },
-        { text: 'Anunciar sesión abierta', onClick: { action: { function: 'decidirSinTemas', parameters: parametros('abierta') } } },
-      ]),
-    ]),
-  };
+  return aviso_('sin-temas', {
+    titulo: `No queda ningún tema confirmado: ${ritual.nombre}, ${fechaLarga(propuesta.sesion)}`,
+    porAusencia,
+    parrafos: [
+      `<b>Decide antes de las ${ritual.hitos.anuncio.hora}</b> si cancelas la sesión o la anuncias como sesión abierta, ` +
+        'sin temas preparados. Si no decides, no se anunciará nada.',
+    ],
+    botones: [
+      secundario_({ text: 'Cancelar la sesión', onClick: { action: { function: 'decidirSinTemas', parameters: parametros('cancelar') } } }),
+      secundario_({ text: 'Anunciar sesión abierta', onClick: { action: { function: 'decidirSinTemas', parameters: parametros('abierta') } } }),
+    ],
+  });
 }
 
 // organizador: nombre de quien organiza si decide el suplente, que no puede tocar su
 // calendario; vacío si decide el propio organizador.
 function mensajeSinTemasDecidido(decision, organizador) {
+  if (decision !== 'cancelar') {
+    return aviso_('sin-temas', {
+      titulo: 'Sesión abierta',
+      parrafos: ['Se anunciará en el espacio a la hora del anuncio, sin temas preparados.'],
+    });
+  }
   const calendario = organizador
-    ? `El evento del calendario no se toca: si hay que quitarlo, pídeselo a ${organizador}.`
-    : 'El evento del calendario no se toca: quítalo tú si hace falta.';
-  return {
-    text:
-      decision === 'cancelar'
-        ? `Sesión cancelada. Se avisará en el espacio a la hora del anuncio. ${calendario}`
-        : 'Sesión abierta: se anunciará en el espacio a la hora del anuncio, sin temas preparados.',
-    cardsV2: [],
-  };
+    ? `El evento del calendario no se toca: si hay que quitarlo, <b>pídeselo a ${organizador}.</b>`
+    : 'El evento del calendario no se toca: <b>quítalo tú si hace falta.</b>';
+  return aviso_('sin-temas', {
+    titulo: 'Sesión cancelada',
+    parrafos: [`Se avisará en el espacio a la hora del anuncio. ${calendario}`],
+  });
 }
 
 // Qué preparar antes de la sesión según el tipo de feedback.
@@ -871,14 +888,16 @@ function antesDeLaSesion(tipo) {
 // Cabecera del anuncio del martes. facilita: nombre (o email) de quien facilita la sesión.
 function mensajeAnuncio(ritual, sesion, temas, facilita) {
   const minutos = temas.reduce((suma, t) => suma + t.duracion, 0);
-  const lista = temas.map((t) => `• «${t.titulo}» (${t.id}) · ${responsableDe_(t)} · ${t.duracion} min`).join('\n');
-  return {
-    text:
-      `${ritual.nombre} del ${fechaLarga(sesion)}. La facilita ${facilita}.\n` +
-      `Temas de la sesión (${minutos} min):\n${lista}\n` +
-      'Cada tema tiene su hilo: deja ahí tus dudas antes de la sesión.',
-    cardsV2: tarjeta_('anuncio', [botones_([botonActa_(ritual)])]),
-  };
+  return aviso_('anuncio', {
+    titulo: `${ritual.nombre}, ${fechaLarga(sesion)}`,
+    parrafos: [
+      `La facilita ${facilita}.`,
+      `Temas (${minutos} min)<br>` +
+        vinetas_(temas.map((t) => `«${t.titulo}» · ${responsableDe_(t)} · ${t.duracion} min`)),
+      '<b>Deja tus dudas en el hilo de cada tema antes de la sesión.</b>',
+    ],
+    botones: [secundario_(botonActa_(ritual))],
+  });
 }
 
 // Mensaje de un tema en su propio hilo.
@@ -887,7 +906,7 @@ function mensajeTemaAnunciado(tema) {
     {
       decoratedText: {
         topLabel: `${tema.id} · ${tema.duracion} min · ${tema.tipo}`,
-        text: tema.titulo,
+        text: `<b>${tema.titulo}</b>`,
         bottomLabel: `responsable: ${responsableDe_(tema)}`,
         wrapText: true,
       },
@@ -895,39 +914,41 @@ function mensajeTemaAnunciado(tema) {
   ];
   if (tema.contexto) widgets.push({ textParagraph: { text: `<b>Contexto</b><br>${tema.contexto}` } });
   widgets.push({ textParagraph: { text: `<b>Antes de la sesión</b><br>${antesDeLaSesion(tema.tipo)}` } });
-  if (tema.enlace) widgets.push(botones_([{ text: 'Abrir enlace', onClick: { openLink: { url: tema.enlace } } }]));
-  return { text: `${tema.id} · ${tema.titulo}`, cardsV2: tarjeta_(`tema-${tema.id}`, widgets) };
+  if (tema.enlace) widgets.push(botones_([secundario_({ text: 'Abrir enlace', onClick: { openLink: { url: tema.enlace } } })]));
+  return { text: '', fallbackText: `${tema.id} · ${tema.titulo}`, cardsV2: tarjeta_(`tema-${tema.id}`, widgets) };
 }
 
 // Sesión sin temas preparados, por decisión del organizador.
 function mensajeSesionAbierta(ritual, sesion, facilita) {
-  return {
-    text:
-      `${ritual.nombre} del ${fechaLarga(sesion)}: esta semana es una sesión abierta, sin temas preparados. La facilita ${facilita}.\n` +
+  return aviso_('anuncio-abierta', {
+    titulo: `${ritual.nombre}, ${fechaLarga(sesion)}: sesión abierta`,
+    parrafos: [
+      `Esta semana no hay temas preparados. La facilita ${facilita}.`,
       'Si quieres comentar algo, tráelo y lo vemos entre todos.',
-    cardsV2: tarjeta_('anuncio-abierta', [botones_([botonActa_(ritual)])]),
-  };
+    ],
+    botones: [secundario_(botonActa_(ritual))],
+  });
 }
 
 // Cancelación de la sesión. conTemas: si había temas seleccionados, pasan con
 // preferencia a la siguiente.
 function mensajeCancelacion(ritual, sesion, conTemas) {
-  return {
-    text:
-      `Se cancela la ${ritual.nombre} del ${fechaLarga(sesion)}.` +
-      (conTemas ? ' Los temas seleccionados pasan con preferencia a la próxima sesión.' : ''),
-  };
+  return aviso_('cancelacion', {
+    titulo: `Se cancela la ${ritual.nombre} del ${fechaLarga(sesion)}`,
+    parrafos: conTemas ? ['Los temas seleccionados vuelven al backlog con preferencia para la próxima sesión.'] : [],
+  });
 }
 
 // Aviso al organizador cuando la sesión desaparece del calendario antes del anuncio.
 // temas: [{ id, titulo }] de los temas seleccionados.
 function mensajeTemasAplazados(ritual, sesion, temas) {
-  const lista = temas.map((t) => (t.titulo ? `«${t.titulo}» (${t.id})` : t.id)).join(', ');
-  return {
-    text:
-      `La ${ritual.nombre} del ${fechaLarga(sesion)} ya no está en el calendario. ` +
-      `Los temas seleccionados (${lista}) vuelven al backlog con preferencia para la próxima sesión.`,
-  };
+  return aviso_('aplazados', {
+    titulo: `La ${ritual.nombre} del ${fechaLarga(sesion)} ya no está en el calendario`,
+    parrafos: [
+      'Los temas seleccionados vuelven al backlog con preferencia para la próxima sesión:<br>' +
+        vinetas_(temas.map((t) => (t.titulo ? `«${t.titulo}» (${t.id})` : t.id))),
+    ],
+  });
 }
 
 function mayuscula_(texto) {

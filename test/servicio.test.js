@@ -141,7 +141,7 @@ test('el organizador asigna un tema a un miembro y a este se le avisa en privado
   assert.equal(r.tema.asignado, true);
   assert.equal(r.avisado, true);
   assert.equal(m.estado.privados[0].id, 'users/7');
-  assert.match(m.estado.privados[0].m.text, /asignado por Olga/);
+  assert.match(m.estado.privados[0].m, /asignado por Olga/);
 });
 
 test('si el aviso de asignación falla, el tema se crea igualmente y queda marcado como no avisado', () => {
