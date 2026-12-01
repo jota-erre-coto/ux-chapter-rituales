@@ -330,7 +330,15 @@ test('al suplente le explica por qué le llegan los mensajes de gestión', () =>
   assert.equal(textoPorAusencia(ritual, 'jcoto@civitatis.com', nombres), '');
   const sinTemas = conRonda('mensajeSinConfirmar')(Object.assign({ nombre: 'Design Review' }, ritualPropuesta), '2026-11-25',
     textoPorAusencia(ritual, 'fer@civitatis.com', nombres));
-  assert.match(sinTemas.text, /^Te llega a ti porque Jota Coto/);
+  assert.match(sinTemas.text, /^\*Propuesta sin confirmar: Design Review, [^*]+\*\n\nTe llega a ti porque Jota Coto está fuera de la oficina\.\n\nA las /);
+});
+
+test('el aviso sin confirmar dice qué deja de pasar esta semana', () => {
+  const texto = conRonda('mensajeSinConfirmar')(Object.assign({ nombre: 'Design Review' }, ritualPropuesta), '2026-11-25', '').text;
+  assert.match(texto, /^\*Propuesta sin confirmar: Design Review, [^*]+\*\n\nA las 11:00 de hoy seguía pendiente/);
+  assert.match(texto, /• No se pide confirmación a quienes llevan los temas\.\n• No se publica el anuncio de la sesión\./);
+  assert.match(texto, /Los temas siguen en el backlog\.$/);
+  assert.doesNotMatch(texto, /Te llega a ti/);
 });
 
 test('/hito enseña con su clave un paso que todavía no tiene nombre', () => {

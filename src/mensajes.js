@@ -670,12 +670,17 @@ function dialogoSoloUno(seleccion, parametros) {
 }
 
 // Aviso del martes cuando la propuesta no se confirmó.
+// La línea de ausencia va tras el título: explica antes que nada por qué le llega.
 function mensajeSinConfirmar(ritual, sesion, porAusencia) {
+  const hora = ritual.hitos.confirmacion.hora;
   return {
     text:
-      (porAusencia || '') +
-      `La propuesta de temas para la ${ritual.nombre} del ${fechaLarga(sesion)} no se ha confirmado, ` +
-      'así que esta semana no habrá anuncio. Los temas siguen en el backlog.',
+      `*Propuesta sin confirmar: ${ritual.nombre}, ${fechaLarga(sesion)}*\n\n` +
+      (porAusencia ? `${porAusencia.trim()}\n\n` : '') +
+      `A las ${hora} de hoy seguía pendiente, así que esta semana:\n` +
+      '• No se pide confirmación a quienes llevan los temas.\n' +
+      '• No se publica el anuncio de la sesión.\n\n' +
+      'Los temas siguen en el backlog.',
   };
 }
 
