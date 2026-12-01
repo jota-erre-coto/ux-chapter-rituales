@@ -330,13 +330,18 @@ test('al suplente le explica por qué le llegan los mensajes de gestión', () =>
   assert.equal(textoPorAusencia(ritual, 'jcoto@civitatis.com', nombres), '');
   const sinTemas = conRonda('mensajeSinConfirmar')(Object.assign({ nombre: 'Design Review' }, ritualPropuesta), '2026-11-25',
     textoPorAusencia(ritual, 'fer@civitatis.com', nombres));
-  assert.match(sinTemas.text, /^\*Propuesta sin confirmar: Design Review, [^*]+\*\n\nTe llega a ti porque Jota Coto está fuera de la oficina\.\n\nA las /);
+  const htmlSinTemas = sinTemas.cardsV2[0].card.sections[0].widgets[0].textParagraph.text;
+  assert.match(htmlSinTemas, /^<b>Propuesta sin confirmar: Design Review, [^<]+<\/b><br><br>Te llega a ti porque Jota Coto está fuera de la oficina\.<br><br>A las /);
 });
 
 test('el aviso sin confirmar dice qué deja de pasar esta semana', () => {
-  const texto = conRonda('mensajeSinConfirmar')(Object.assign({ nombre: 'Design Review' }, ritualPropuesta), '2026-11-25', '').text;
-  assert.match(texto, /^\*Propuesta sin confirmar: Design Review, [^*]+\*\n\nA las 11:00 de hoy seguía pendiente/);
-  assert.match(texto, /• No se pide confirmación a quienes llevan los temas\.\n• No se publica el anuncio de la sesión\./);
+  const aviso = conRonda('mensajeSinConfirmar')(Object.assign({ nombre: 'Design Review' }, ritualPropuesta), '2026-11-25', '');
+  // En tarjeta: en privado Chat lee el texto como Markdown y pierde negritas y saltos.
+  assert.equal(aviso.text, undefined);
+  assert.match(aviso.fallbackText, /^Propuesta sin confirmar: Design Review, /);
+  const texto = aviso.cardsV2[0].card.sections[0].widgets[0].textParagraph.text;
+  assert.match(texto, /^<b>Propuesta sin confirmar: Design Review, [^<]+<\/b><br><br>A las 11:00 de hoy seguía pendiente/);
+  assert.match(texto, /• No se pide confirmación a quienes llevan los temas\.<br>• No se publica el anuncio de la sesión\./);
   assert.match(texto, /Los temas siguen en el backlog\.$/);
   assert.doesNotMatch(texto, /Te llega a ti/);
 });

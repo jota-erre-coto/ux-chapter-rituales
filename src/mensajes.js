@@ -671,16 +671,26 @@ function dialogoSoloUno(seleccion, parametros) {
 
 // Aviso del martes cuando la propuesta no se confirmó.
 // La línea de ausencia va tras el título: explica antes que nada por qué le llega.
+// Va en tarjeta y no en texto: en los mensajes privados Chat lee el texto como Markdown
+// (*x* sale en cursiva y los saltos de línea simples se pierden). La tarjeta usa HTML.
 function mensajeSinConfirmar(ritual, sesion, porAusencia) {
   const hora = ritual.hitos.confirmacion.hora;
+  const titulo = `Propuesta sin confirmar: ${ritual.nombre}, ${fechaLarga(sesion)}`;
   return {
-    text:
-      `*Propuesta sin confirmar: ${ritual.nombre}, ${fechaLarga(sesion)}*\n\n` +
-      (porAusencia ? `${porAusencia.trim()}\n\n` : '') +
-      `A las ${hora} de hoy seguía pendiente, así que esta semana:\n` +
-      '• No se pide confirmación a quienes llevan los temas.\n' +
-      '• No se publica el anuncio de la sesión.\n\n' +
-      'Los temas siguen en el backlog.',
+    fallbackText: titulo,
+    cardsV2: tarjeta_('sinConfirmar', [
+      {
+        textParagraph: {
+          text:
+            `<b>${titulo}</b><br><br>` +
+            (porAusencia ? `${porAusencia.trim()}<br><br>` : '') +
+            `A las ${hora} de hoy seguía pendiente, así que esta semana:<br>` +
+            '• No se pide confirmación a quienes llevan los temas.<br>' +
+            '• No se publica el anuncio de la sesión.<br><br>' +
+            'Los temas siguen en el backlog.',
+        },
+      },
+    ]),
   };
 }
 
